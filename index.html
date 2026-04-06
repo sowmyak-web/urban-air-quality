@@ -1,0 +1,259 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Urban Air Quality Monitoring System</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/react/18.2.0/umd/react.development.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/react-dom/18.2.0/umd/react-dom.development.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/babel-standalone/7.23.2/babel.min.js"></script>
+<link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@300;400;500;600&family=Space+Grotesk:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body { font-family: 'DM Sans', sans-serif; background: #0a0f0a; color: #e8f0e8; min-height: 100vh; }
+  input, select { font-family: 'DM Sans', sans-serif; }
+  button:hover { opacity: 0.88; }
+  button:active { transform: scale(0.98); }
+</style>
+</head>
+<body>
+<div id="root"></div>
+<script type="text/babel">
+const { useState } = React;
+
+const BASE = '/UrbanAirQualityV2';
+
+const AQI_LEVELS = [
+  { max: 50,  cat: 'Good',         color: '#4ade80', bg: '#052e16', msg: 'Air quality is excellent. Enjoy outdoor activities freely.' },
+  { max: 100, cat: 'Satisfactory', color: '#a3e635', bg: '#1a2e05', msg: 'Acceptable air quality. Sensitive individuals take caution.' },
+  { max: 200, cat: 'Moderate',     color: '#facc15', bg: '#2d2000', msg: 'Sensitive groups may experience discomfort outdoors.' },
+  { max: 300, cat: 'Poor',         color: '#fb923c', bg: '#2d1000', msg: 'General public may feel discomfort. Limit outdoor time.' },
+  { max: 400, cat: 'Very Poor',    color: '#f87171', bg: '#2d0808', msg: 'Health issues likely. Avoid outdoor activities!' },
+  { max: 500, cat: 'Severe',       color: '#c084fc', bg: '#1e0a2d', msg: 'Emergency conditions! Stay indoors immediately!' },
+];
+
+function getAQILevel(val) {
+  return AQI_LEVELS.find(l => val <= l.max) || AQI_LEVELS[5];
+}
+
+function Feedback({ msg, type }) {
+  if (!msg) return null;
+  const s = type === 'success'
+    ? { background: '#052e16', border: '1px solid #166534', color: '#4ade80' }
+    : { background: '#2d0808', border: '1px solid #991b1b', color: '#f87171' };
+  return <div style={{ ...s, padding: '10px 14px', borderRadius: 8, fontSize: 13, marginTop: 10 }}>{msg}</div>;
+}
+
+function Card({ title, icon, children }) {
+  return (
+    <div style={{ background: '#0d160d', border: '1px solid #1a2e1a', borderRadius: 16, padding: 24, marginBottom: 20 }}>
+      <div style={{ display: 'flex', alignItems: 'center', gap: 10, marginBottom: 20 }}>
+        <div style={{ width: 32, height: 32, borderRadius: 8, background: '#1a2e1a', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 16 }}>{icon}</div>
+        <h2 style={{ fontSize: 16, fontWeight: 600, color: '#a3d9a3', fontFamily: 'Space Grotesk, sans-serif' }}>{title}</h2>
+      </div>
+      {children}
+    </div>
+  );
+}
+
+function InputField({ label, id, type = 'text', placeholder, step }) {
+  return (
+    <div style={{ marginBottom: 14 }}>
+      <label htmlFor={id} style={{ fontSize: 12, color: '#6b9e6b', fontWeight: 500, display: 'block', marginBottom: 5, letterSpacing: '0.05em', textTransform: 'uppercase' }}>{label}</label>
+      <input id={id} type={type} placeholder={placeholder} step={step}
+        style={{ width: '100%', padding: '10px 14px', background: '#111a11', border: '1px solid #1e3a1e', borderRadius: 8, color: '#e8f0e8', fontSize: 14, outline: 'none' }} />
+    </div>
+  );
+}
+
+function LocationForm() {
+  const [fb, setFb] = useState({ msg: '', type: '' });
+
+  async function submit() {
+    const vals = {
+      locName: document.getElementById('locName').value,
+      area:    document.getElementById('area').value,
+      city:    document.getElementById('city').value,
+      lat:     document.getElementById('lat').value,
+      lon:     document.getElementById('lon').value,
+    };
+    if (Object.values(vals).some(v => !v)) {
+      setFb({ msg: 'All fields are required.', type: 'error' }); return;
+    }
+    const form = new FormData();
+    Object.entries(vals).forEach(([k, v]) => form.append(k, v));
+    try {
+      const res  = await fetch(BASE + '/registerLocation', { method: 'POST', body: form });
+      const text = await res.text();
+      if (text.includes('successfully')) {
+        setFb({ msg: 'Location registered successfully!', type: 'success' });
+        ['locName','area','city','lat','lon'].forEach(id => document.getElementById(id).value = '');
+      } else {
+        setFb({ msg: text, type: 'error' });
+      }
+    } catch (e) {
+      setFb({ msg: 'Connection error: ' + e.message, type: 'error' });
+    }
+  }
+
+  return (
+    <Card title="Location Registration" icon="📍">
+      <InputField label="Location Name" id="locName" placeholder="e.g. Central Park" />
+      <InputField label="Area" id="area" placeholder="e.g. Downtown" />
+      <InputField label="City" id="city" placeholder="e.g. Hyderabad" />
+      <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 12 }}>
+        <InputField label="Latitude" id="lat" type="number" placeholder="12.9716" step="0.0001" />
+        <InputField label="Longitude" id="lon" type="number" placeholder="77.5946" step="0.0001" />
+      </div>
+      <button onClick={submit} style={{ width: '100%', padding: '12px', background: '#166534', color: '#4ade80', border: '1px solid #166534', borderRadius: 10, fontSize: 15, fontWeight: 600, cursor: 'pointer', marginTop: 4 }}>
+        Register Location
+      </button>
+      <Feedback {...fb} />
+    </Card>
+  );
+}
+
+function PollutantForm() {
+  const [fb, setFb] = useState({ msg: '', type: '' });
+
+  async function submit() {
+    const pollutant = document.getElementById('pollutant').value;
+    const conc      = document.getElementById('concentration').value;
+    if (!pollutant) { setFb({ msg: 'Please select a pollutant.', type: 'error' }); return; }
+    if (conc === '' || conc < 0 || conc > 500) { setFb({ msg: 'Concentration must be 0-500.', type: 'error' }); return; }
+    const form = new FormData();
+    form.append('pollutant', pollutant);
+    form.append('concentration', conc);
+    try {
+      const res  = await fetch(BASE + '/addPollutant', { method: 'POST', body: form });
+      const text = await res.text();
+      if (text.includes('successfully')) {
+        setFb({ msg: 'Pollutant data submitted!', type: 'success' });
+        document.getElementById('pollutant').value = '';
+        document.getElementById('concentration').value = '';
+      } else {
+        setFb({ msg: text, type: 'error' });
+      }
+    } catch (e) {
+      setFb({ msg: 'Connection error: ' + e.message, type: 'error' });
+    }
+  }
+
+  return (
+    <Card title="Pollutant Data Entry" icon="🧪">
+      <div style={{ marginBottom: 14 }}>
+        <label style={{ fontSize: 12, color: '#6b9e6b', fontWeight: 500, display: 'block', marginBottom: 5, letterSpacing: '0.05em', textTransform: 'uppercase' }}>Pollutant</label>
+        <select id="pollutant"
+          style={{ width: '100%', padding: '10px 14px', background: '#111a11', border: '1px solid #1e3a1e', borderRadius: 8, color: '#4a6a4a', fontSize: 14, outline: 'none' }}>
+          <option value="">— Select Pollutant —</option>
+          {['PM2.5', 'PM10', 'NO2', 'SO2'].map(p => <option key={p} value={p}>{p}</option>)}
+        </select>
+      </div>
+      <InputField label="Concentration (µg/m³)" id="concentration" type="number" placeholder="0 - 500" />
+      <button onClick={submit} style={{ width: '100%', padding: '12px', background: '#166534', color: '#4ade80', border: '1px solid #166534', borderRadius: 10, fontSize: 15, fontWeight: 600, cursor: 'pointer', marginTop: 4 }}>
+        Submit Pollutant Data
+      </button>
+      <Feedback {...fb} />
+    </Card>
+  );
+}
+
+function AQIForm() {
+  const [level, setLevel] = useState(null);
+  const [pct,   setPct]   = useState(0);
+  const [fb,    setFb]    = useState({ msg: '', type: '' });
+
+  function handleAQIInput(e) {
+    const val = parseInt(e.target.value);
+    if (!isNaN(val) && val >= 0 && val <= 500) {
+      setLevel(getAQILevel(val));
+      setPct(Math.min(100, Math.max(0, (val / 500) * 100)));
+    } else {
+      setLevel(null); setPct(0);
+    }
+  }
+
+  async function submit() {
+    const aqiVal = document.getElementById('aqiInput').value;
+    const val    = parseInt(aqiVal);
+    if (aqiVal === '' || val < 0 || val > 500) {
+      setFb({ msg: 'AQI must be between 0 and 500.', type: 'error' }); return;
+    }
+    const cat  = getAQILevel(val).cat;
+    const form = new FormData();
+    form.append('aqi', aqiVal);
+    form.append('category', cat);
+    try {
+      const res  = await fetch(BASE + '/submitAQI', { method: 'POST', body: form });
+      const text = await res.text();
+      if (text.includes('successfully')) {
+        setFb({ msg: 'AQI submitted! Category: ' + cat, type: 'success' });
+        document.getElementById('aqiInput').value = '';
+        setLevel(null); setPct(0);
+      } else {
+        setFb({ msg: text, type: 'error' });
+      }
+    } catch (e) {
+      setFb({ msg: 'Connection error: ' + e.message, type: 'error' });
+    }
+  }
+
+  return (
+    <Card title="Daily AQI Submission" icon="🌬️">
+      <div style={{ marginBottom: 14 }}>
+        <label htmlFor="aqiInput" style={{ fontSize: 12, color: '#6b9e6b', fontWeight: 500, display: 'block', marginBottom: 5, letterSpacing: '0.05em', textTransform: 'uppercase' }}>AQI Value (0-500)</label>
+        <input id="aqiInput" type="number" placeholder="e.g. 150" onInput={handleAQIInput}
+          style={{ width: '100%', padding: '10px 14px', background: '#111a11', border: '1px solid #1e3a1e', borderRadius: 8, color: '#e8f0e8', fontSize: 14, outline: 'none' }} />
+      </div>
+      {level && (
+        <div style={{ marginBottom: 16, padding: '14px 16px', background: level.bg, border: '1px solid ' + level.color + '44', borderRadius: 10 }}>
+          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 10 }}>
+            <span style={{ fontSize: 13, color: '#6b9e6b' }}>Auto-detected category</span>
+            <span style={{ fontSize: 13, fontWeight: 600, color: level.color, background: level.color + '22', padding: '3px 12px', borderRadius: 20 }}>{level.cat}</span>
+          </div>
+          <div style={{ height: 6, background: '#1a2e1a', borderRadius: 3, overflow: 'hidden', marginBottom: 10 }}>
+            <div style={{ height: '100%', width: pct + '%', background: level.color, borderRadius: 3, transition: 'width 0.4s ease' }} />
+          </div>
+          <p style={{ fontSize: 13, color: '#8fba8f' }}>{level.msg}</p>
+        </div>
+      )}
+      <div style={{ display: 'flex', gap: 3, marginBottom: 6, borderRadius: 8, overflow: 'hidden' }}>
+        {AQI_LEVELS.map((l, i) => (
+          <div key={i} style={{ flex: 1, height: 6, background: l.color + '44', borderRadius: 2 }} />
+        ))}
+      </div>
+      <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 10, color: '#3a5a3a', marginBottom: 16 }}>
+        {AQI_LEVELS.map(l => <span key={l.cat}>{l.cat}</span>)}
+      </div>
+      <button onClick={submit} style={{ width: '100%', padding: '12px', background: '#166534', color: '#4ade80', border: '1px solid #166534', borderRadius: 10, fontSize: 15, fontWeight: 600, cursor: 'pointer' }}>
+        Submit AQI
+      </button>
+      <Feedback {...fb} />
+    </Card>
+  );
+}
+
+function App() {
+  return (
+    <div style={{ maxWidth: 680, margin: '0 auto', padding: '24px 16px' }}>
+      <div style={{ textAlign: 'center', marginBottom: 32, paddingTop: 16 }}>
+        <div style={{ fontSize: 40, marginBottom: 10 }}>🌿</div>
+        <h1 style={{ fontFamily: 'Space Grotesk, sans-serif', fontSize: 28, fontWeight: 600, color: '#a3d9a3', marginBottom: 6 }}>
+          Urban Air Quality Monitor
+        </h1>
+        <p style={{ fontSize: 14, color: '#4a6a4a' }}>Citizen Alert System — Hyderabad</p>
+      </div>
+      <LocationForm />
+      <PollutantForm />
+      <AQIForm />
+      <div style={{ textAlign: 'center', paddingTop: 8, paddingBottom: 24, fontSize: 12, color: '#2d4a2d' }}>
+        2026 Urban Air Quality Monitoring System
+      </div>
+    </div>
+  );
+}
+
+ReactDOM.createRoot(document.getElementById('root')).render(<App />);
+</script>
+</body>
+</html>
