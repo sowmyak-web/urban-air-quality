@@ -24,18 +24,6 @@ This system demonstrates the use of Java Servlets for backend processing, databa
 - Backend processing using Servlets  
 - Database connectivity using JDBC  
 - Simple and user-friendly interface  
-## 📂 Project Structure
-AirQuality/
-│── index.html
-│── WEB-INF/
-│ ├── web.xml
-│ ├── classes/
-│ │ ├── AQIServlet.java
-│ │ ├── LocationServlet.java
-│ │ └── PollutantServlet.java
-│ └── lib/
-│ ├── servlet-api.jar
-│ └── database driver jar
 ## 📚 Learning Outcome
 This project helped in understanding:
 - Java Servlets and web development  
